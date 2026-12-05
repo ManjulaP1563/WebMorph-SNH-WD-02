@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #0b0f19;
+    color: #f1f5f9;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.ai-explain-banner {
+  background: linear-gradient(90deg, rgba(49, 46, 129, 0.28) 0%, rgba(17, 24, 39, 0.92) 55%, rgba(49, 46, 129, 0.24) 100%);
+  border: 1px solid rgba(99, 102, 241, 0.45);
+  box-shadow: 0 0 28px rgba(99, 102, 241, 0.14), inset 0 1px 0 rgba(165, 180, 252, 0.12);
+}
+
+/* Focus / Accessibility Mode: higher contrast & larger legible typography */
+.focus-mode-active {
+  font-size: 106%;
+}
+
+.focus-mode-active h1 {
+  font-size: 2rem;
+}
+
+.focus-mode-active h2,
+.focus-mode-active h3 {
+  color: #ffffff;
+}
+
+.focus-mode-active .text-slate-400,
+.focus-mode-active .text-slate-500 {
+  color: #cbd5e1;
+}
+
+.focus-mode-active [class*='border-[#1F2937]'] {
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b0f19;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1f2937;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #374151;
+}

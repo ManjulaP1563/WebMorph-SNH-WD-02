@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+server/data/preferences.json
+*.log
+.DS_Store
+
+# Internal agent scratchpad files
+implementation_plan.md
+task.md
+walkthrough.md
