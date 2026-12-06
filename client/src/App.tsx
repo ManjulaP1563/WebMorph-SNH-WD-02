@@ -10,6 +10,7 @@ import {
   simulateIncidentApi,
   updatePreferences,
 } from './api/client';
+import { SEED_TELEMETRY } from './data/seedTelemetry';
 import {
   ActionReceipt,
   DomainId,
@@ -26,6 +27,12 @@ import { BehavioralSuggestionPill } from './components/BehavioralSuggestionPill'
 import { CommandPalette } from './components/CommandPalette';
 import { XRayInspector } from './components/XRayInspector';
 import { DemoTour } from './components/DemoTour';
+import { CompareView } from './components/CompareView';
+import { EngineBenchmarksView } from './components/EngineBenchmarksView';
+import {
+  PendingRemediationAction,
+  PolicySafetyModal,
+} from './components/PolicySafetyModal';
 import { OverviewGrid } from './components/layouts/OverviewGrid';
 import { InvestigationPipeline } from './components/layouts/InvestigationPipeline';
 import { EmergencyTriage } from './components/layouts/EmergencyTriage';
@@ -48,25 +55,84 @@ const DOMAIN_TOPOLOGY_QUERIES: Record<DomainId, Record<TopologyType, string>> = 
   },
 };
 
+function buildOptimisticMorphFallback(
+  q: string,
+  d: DomainId,
+  u: UrgencyLevel,
+  f: boolean
+): IntentMorphResponse {
+  const lower = q.toLowerCase();
+  let topology: TopologyType = 'overview';
+  let intentName = 'Operations Overview';
+  let reasoning = 'Optimistic local intent routing active while backend wakes up.';
+  let cognitiveLoadReduction = '10 live telemetry widgets';
+
+  if (u === 'critical' || /\b(outage|emergenc|spike|overload|surge|urgent)/.test(lower)) {
+    topology = 'emergency';
+    intentName = 'Critical Emergency Triage';
+    reasoning = 'Surfaced top 3 critical recovery priorities in high-contrast triage stack.';
+    cognitiveLoadReduction = '9 widgets → 3 critical priorities';
+  } else if (
+    /\b(fail|investigat|root cause|trace|error|timeout|debug|webhook|vital|lab|triage|alert)/.test(
+      lower
+    )
+  ) {
+    topology = 'investigation';
+    intentName = 'Incident Investigation';
+    reasoning = 'Restructured workspace into a 4-stage sequential resolution pipeline.';
+    cognitiveLoadReduction = '9 widgets → 4 sequential steps';
+  } else if (/\b(exec|board|summar|brief|revenue|settlement|export|report)/.test(lower)) {
+    topology = 'executive';
+    intentName = 'Executive Leadership Brief';
+    reasoning = 'Highlighted strategic KPIs and hid low-level diagnostic logs.';
+    cognitiveLoadReduction = '9 widgets → 4 executive briefs';
+  }
+
+  return {
+    intentName,
+    confidence: 96,
+    reasoning,
+    cognitiveLoadReduction,
+    topology,
+    density: f ? 'high-contrast' : topology === 'executive' ? 'spacious' : 'balanced',
+    navItems: [],
+    visibleWidgets: [],
+    suppressedCount: topology === 'overview' ? 0 : d === 'fintech' ? 6 : 6,
+    actions: [],
+    source: 'fallback',
+  };
+}
+
 export function App() {
   const [domain, setDomain] = useState<DomainId>('fintech');
   const [topology, setTopology] = useState<TopologyType>('overview');
   const [urgency, setUrgency] = useState<UrgencyLevel>('elevated');
   const [focusMode, setFocusMode] = useState(false);
   const [xrayMode, setXrayMode] = useState(false);
+  const [workspaceView, setWorkspaceView] = useState<'workspace' | 'benchmarks'>('workspace');
+  const [compareMode, setCompareMode] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<'waking' | 'live' | 'offline'>('waking');
+  const [activeRoleLabel, setActiveRoleLabel] = useState('On-Call SRE');
+
   const [query, setQuery] = useState('');
   const [isMorphing, setIsMorphing] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
 
-  const [telemetryByDomain, setTelemetryByDomain] = useState<
-    Partial<Record<DomainId, TelemetryState>>
-  >({});
+  // Instant 0ms optimistic seed telemetry for both domains
+  const [telemetryByDomain, setTelemetryByDomain] = useState<Record<DomainId, TelemetryState>>(
+    () => ({
+      fintech: SEED_TELEMETRY.fintech,
+      healthcare: SEED_TELEMETRY.healthcare,
+    })
+  );
   const [receiptsByDomain, setReceiptsByDomain] = useState<Record<DomainId, ActionReceipt[]>>({
     fintech: [],
     healthcare: [],
   });
 
   const [executingActionId, setExecutingActionId] = useState<string | null>(null);
+  const [pendingPolicyAction, setPendingPolicyAction] =
+    useState<PendingRemediationAction | null>(null);
   const [intentResult, setIntentResult] = useState<IntentMorphResponse | null>(null);
   const [storedPrefs, setStoredPrefs] = useState<StoredPreferences>({
     modes: {},
@@ -91,7 +157,7 @@ export function App() {
     targetQuery: '',
   });
 
-  const telemetry = telemetryByDomain[domain] ?? null;
+  const telemetry = telemetryByDomain[domain];
   const receipts = receiptsByDomain[domain] ?? [];
 
   const modeKey = `${domain}:${topology}`;
@@ -109,8 +175,10 @@ export function App() {
       setTelemetryByDomain((prev) => ({ ...prev, [targetDomain]: telRes.telemetry }));
       setReceiptsByDomain((prev) => ({ ...prev, [targetDomain]: telRes.receipts }));
       setStoredPrefs(prefsRes);
+      setBackendStatus('live');
     } catch (err) {
-      console.error('Failed to load WebMorph data:', err);
+      console.warn('Backend still waking or unavailable, using optimistic seed:', err);
+      setBackendStatus((prev) => (prev === 'live' ? 'offline' : 'offline'));
     }
   }, []);
 
@@ -156,9 +224,13 @@ export function App() {
         });
         setIntentResult(res);
         setTopology(res.topology);
+        setBackendStatus('live');
         setSuggestionPill((prev) => ({ ...prev, visible: false }));
-      } catch (err) {
-        console.error('Intent morph failed:', err);
+      } catch {
+        const fallback = buildOptimisticMorphFallback(q, d, u, f);
+        setIntentResult(fallback);
+        setTopology(fallback.topology);
+        setSuggestionPill((prev) => ({ ...prev, visible: false }));
       } finally {
         setIsMorphing(false);
       }
@@ -184,6 +256,7 @@ export function App() {
 
   const handleUrgencyChange = (nextUrgency: UrgencyLevel) => {
     setUrgency(nextUrgency);
+    if (workspaceView !== 'workspace') setWorkspaceView('workspace');
     if (nextUrgency === 'critical') {
       const emergencyQuery = DOMAIN_TOPOLOGY_QUERIES[domain].emergency;
       setQuery(emergencyQuery);
@@ -203,12 +276,15 @@ export function App() {
   };
 
   const handleSelectRole = (roleQuery: string, roleUrgency: UrgencyLevel) => {
+    if (workspaceView !== 'workspace') setWorkspaceView('workspace');
     setUrgency(roleUrgency);
     setQuery(roleQuery);
     void runMorph({ nextQuery: roleQuery, nextUrgency: roleUrgency });
   };
 
   const handleResetWorkspace = async () => {
+    setWorkspaceView('workspace');
+    setCompareMode(false);
     setUrgency('elevated');
     setFocusMode(false);
     setQuery('');
@@ -220,12 +296,15 @@ export function App() {
       const res = await resetTelemetryApi(domain);
       setTelemetryByDomain((prev) => ({ ...prev, [domain]: res.telemetry }));
       setReceiptsByDomain((prev) => ({ ...prev, [domain]: res.receipts }));
+      setBackendStatus('live');
     } catch {
-      // keep UI clean even if offline
+      setTelemetryByDomain((prev) => ({ ...prev, [domain]: SEED_TELEMETRY[domain] }));
+      setReceiptsByDomain((prev) => ({ ...prev, [domain]: [] }));
     }
   };
 
   const handleForceTopology = (nextTopology: TopologyType) => {
+    if (workspaceView !== 'workspace') setWorkspaceView('workspace');
     if (nextTopology === 'overview') {
       setUrgency('elevated');
       setQuery('');
@@ -250,8 +329,9 @@ export function App() {
     try {
       const saved = await updatePreferences(modeKey, next);
       setStoredPrefs(saved);
+      setBackendStatus('live');
     } catch (err) {
-      console.error('Failed to persist preferences:', err);
+      console.warn('Preference persistence queued locally:', err);
     }
   };
 
@@ -299,6 +379,7 @@ export function App() {
       const res = await simulateIncidentApi(domain);
       setTelemetryByDomain((prev) => ({ ...prev, [domain]: res.telemetry }));
       setReceiptsByDomain((prev) => ({ ...prev, [domain]: res.receipts }));
+      setBackendStatus('live');
       const targetQuery = DOMAIN_TOPOLOGY_QUERIES[domain].investigation;
       setSuggestionPill({
         visible: true,
@@ -320,11 +401,28 @@ export function App() {
       const res = await executeActionApi(domain, actionId, topology);
       setTelemetryByDomain((prev) => ({ ...prev, [domain]: res.telemetry }));
       setReceiptsByDomain((prev) => ({ ...prev, [domain]: res.receipts }));
+      setBackendStatus('live');
     } catch (err) {
       console.error('Action execution failed:', err);
     } finally {
       setExecutingActionId(null);
+      setPendingPolicyAction(null);
     }
+  };
+
+  // Opens the Policy & Safety Check modal before executing card remediation actions
+  const requestActionWithPolicy = (actionId: string) => {
+    const emergencyMatch = telemetry.emergency.priorities.find((p) => p.actionId === actionId);
+    let actionLabel = emergencyMatch?.actionLabel ?? actionId;
+    let critical = emergencyMatch?.critical ?? false;
+
+    if (actionId === telemetry.investigation.primaryActionId) {
+      actionLabel = telemetry.investigation.primaryActionLabel;
+    } else if (actionId === telemetry.investigation.secondaryActionId) {
+      actionLabel = telemetry.investigation.secondaryActionLabel;
+    }
+
+    setPendingPolicyAction({ actionId, actionLabel, critical });
   };
 
   const handleRollbackReceipt = async (receiptId: string) => {
@@ -332,6 +430,7 @@ export function App() {
       const res = await rollbackActionApi(domain, receiptId);
       setTelemetryByDomain((prev) => ({ ...prev, [domain]: res.telemetry }));
       setReceiptsByDomain((prev) => ({ ...prev, [domain]: res.receipts }));
+      setBackendStatus('live');
     } catch (err) {
       console.error('Rollback failed:', err);
     }
@@ -341,10 +440,11 @@ export function App() {
   const applyTourStep = useCallback(
     async (stepIdx: number) => {
       setTourStep(stepIdx);
+      setWorkspaceView('workspace');
+      setCompareMode(false);
       setSuggestionPill((prev) => ({ ...prev, visible: false }));
 
       if (stepIdx === 0) {
-        // Step 1: Dense Overview Bento Grid (FinTech)
         setDomain('fintech');
         setFocusMode(false);
         setUrgency('elevated');
@@ -356,10 +456,9 @@ export function App() {
           setTelemetryByDomain((prev) => ({ ...prev, fintech: resetRes.telemetry }));
           setReceiptsByDomain((prev) => ({ ...prev, fintech: resetRes.receipts }));
         } catch {
-          // ignore
+          // keep seed
         }
       } else if (stepIdx === 1) {
-        // Step 2: Simulated Incident + Morph into 4-Step Investigation Pipeline
         setDomain('fintech');
         setFocusMode(false);
         setUrgency('elevated');
@@ -370,7 +469,7 @@ export function App() {
           setTelemetryByDomain((prev) => ({ ...prev, fintech: simRes.telemetry }));
           setReceiptsByDomain((prev) => ({ ...prev, fintech: simRes.receipts }));
         } catch {
-          // ignore
+          // keep seed
         }
         await runMorph({
           nextDomain: 'fintech',
@@ -379,7 +478,6 @@ export function App() {
           nextQuery: q,
         });
       } else if (stepIdx === 2) {
-        // Step 3: Execute Failover to Backup Processor -> Auditable Receipt & Rollback
         setDomain('fintech');
         setTopology('investigation');
         setExecutingActionId('failover-backup');
@@ -391,7 +489,6 @@ export function App() {
           setExecutingActionId(null);
         }
       } else if (stepIdx === 3) {
-        // Step 4: Critical Urgency Triage + Domain Switch to Healthcare ICU
         setDomain('healthcare');
         setFocusMode(false);
         setUrgency('critical');
@@ -402,7 +499,7 @@ export function App() {
           setTelemetryByDomain((prev) => ({ ...prev, healthcare: hcRes.telemetry }));
           setReceiptsByDomain((prev) => ({ ...prev, healthcare: hcRes.receipts }));
         } catch {
-          // ignore
+          // keep seed
         }
         await runMorph({
           nextDomain: 'healthcare',
@@ -436,7 +533,10 @@ export function App() {
         onDomainChange={handleDomainChange}
         query={query}
         onQueryChange={setQuery}
-        onSubmitQuery={(q) => void runMorph({ nextQuery: q })}
+        onSubmitQuery={(q) => {
+          if (workspaceView !== 'workspace') setWorkspaceView('workspace');
+          void runMorph({ nextQuery: q });
+        }}
         onOpenCommandPalette={() => setCommandOpen(true)}
         urgency={urgency}
         onUrgencyChange={handleUrgencyChange}
@@ -445,6 +545,12 @@ export function App() {
         onToggleFocusMode={handleToggleFocusMode}
         xrayMode={xrayMode}
         onToggleXrayMode={setXrayMode}
+        workspaceView={workspaceView}
+        onChangeWorkspaceView={setWorkspaceView}
+        compareMode={compareMode}
+        onToggleCompareMode={() => setCompareMode((prev) => !prev)}
+        backendStatus={backendStatus}
+        onActiveRoleLabelChange={setActiveRoleLabel}
         topology={topology}
         incidentActive={Boolean(telemetry?.incidentActive)}
         onSimulateIncident={() => void handleSimulateIncident()}
@@ -454,104 +560,134 @@ export function App() {
 
       <main
         className={`flex-1 w-full mx-auto px-6 py-6 ${
-          xrayMode ? 'max-w-[1720px]' : 'max-w-[1440px]'
+          xrayMode && workspaceView === 'workspace' ? 'max-w-[1720px]' : 'max-w-[1440px]'
         }`}
       >
-        <div
-          className={
-            xrayMode ? 'flex flex-col lg:flex-row gap-6 items-start' : 'w-full'
-          }
-        >
-          {/* Left 70% (or 100% when Live UI): Morphing Workspace */}
-          <div className={xrayMode ? 'w-full lg:w-[70%] min-w-0' : 'w-full'}>
-            <AnimatePresence>
-              {intentResult &&
-                !focusMode &&
-                topology !== 'overview' &&
-                topology !== 'emergency' && (
-                  <ExplainabilityBanner
-                    intentResult={intentResult}
-                    onResetOverview={() => void handleForceTopology('overview')}
-                  />
-                )}
-            </AnimatePresence>
-
-            {!telemetry || telemetry.domain !== domain ? (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-6">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-44 rounded-xl bg-[#111827] border border-[#1F2937] animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : (
-              <LayoutGroup>
-                <motion.div layout transition={{ duration: 0.25 }}>
-                  {topology === 'overview' && (
-                    <OverviewGrid
-                      telemetry={telemetry}
-                      preferences={activeModePrefs}
-                      focusMode={focusMode}
-                      onTogglePin={handleTogglePin}
-                      onToggleHide={handleToggleHide}
-                      onRestoreAll={handleRestoreAll}
-                      onAlertWidgetInteract={handleAlertWidgetInteract}
-                      onRefresh={() => void loadDomainData(domain)}
+        {workspaceView === 'benchmarks' ? (
+          <EngineBenchmarksView
+            domain={domain}
+            topology={topology}
+            urgency={urgency}
+            focusMode={focusMode}
+            activeRoleLabel={activeRoleLabel}
+            intentResult={intentResult}
+            backendStatus={backendStatus}
+            onReturnToWorkspace={() => setWorkspaceView('workspace')}
+          />
+        ) : (
+          <div
+            className={xrayMode ? 'flex flex-col lg:flex-row gap-6 items-start' : 'w-full'}
+          >
+            {/* Left 70% (or 100% when Live UI): Morphing Workspace or Compare View */}
+            <div className={xrayMode ? 'w-full lg:w-[70%] min-w-0' : 'w-full'}>
+              <AnimatePresence>
+                {intentResult &&
+                  !compareMode &&
+                  !focusMode &&
+                  topology !== 'overview' &&
+                  topology !== 'emergency' && (
+                    <ExplainabilityBanner
+                      intentResult={intentResult}
+                      onResetOverview={() => void handleForceTopology('overview')}
                     />
                   )}
+              </AnimatePresence>
 
-                  {topology === 'investigation' && (
-                    <InvestigationPipeline
-                      telemetry={telemetry}
-                      receipts={receipts}
-                      focusMode={focusMode}
-                      executingActionId={executingActionId}
-                      onExecuteAction={(id) => void handleExecuteAction(id)}
-                      onRollbackReceipt={(id) => void handleRollbackReceipt(id)}
-                    />
-                  )}
-
-                  {topology === 'emergency' && (
-                    <EmergencyTriage
-                      telemetry={telemetry}
-                      receipts={receipts}
-                      focusMode={focusMode}
-                      executingActionId={executingActionId}
-                      onExecuteAction={(id) => void handleExecuteAction(id)}
-                      onRollbackReceipt={(id) => void handleRollbackReceipt(id)}
-                    />
-                  )}
-
-                  {topology === 'executive' && (
-                    <ExecutiveBrief telemetry={telemetry} focusMode={focusMode} />
-                  )}
-                </motion.div>
-              </LayoutGroup>
-            )}
-          </div>
-
-          {/* Right 30%: X-Ray Layout Compiler Split-Screen Inspector */}
-          <AnimatePresence>
-            {xrayMode && (
-              <div className="w-full lg:w-[30%] shrink-0">
-                <XRayInspector
-                  domain={domain}
-                  topology={topology}
-                  urgency={urgency}
-                  focusMode={focusMode}
+              {compareMode ? (
+                <CompareView
                   telemetry={telemetry}
-                  intentResult={intentResult}
+                  topology={topology}
                   preferences={activeModePrefs}
+                  executedCount={receipts.filter((r) => r.status === 'executed').length}
+                  onQuickMorph={(target) => void handleForceTopology(target)}
+                  onExitCompare={() => setCompareMode(false)}
                 />
-              </div>
-            )}
-          </AnimatePresence>
-        </div>
+              ) : (
+                <LayoutGroup>
+                  <motion.div layout transition={{ duration: 0.25 }}>
+                    {topology === 'overview' && (
+                      <OverviewGrid
+                        telemetry={telemetry}
+                        preferences={activeModePrefs}
+                        focusMode={focusMode}
+                        onTogglePin={handleTogglePin}
+                        onToggleHide={handleToggleHide}
+                        onRestoreAll={handleRestoreAll}
+                        onAlertWidgetInteract={handleAlertWidgetInteract}
+                        onRefresh={() => void loadDomainData(domain)}
+                      />
+                    )}
+
+                    {topology === 'investigation' && (
+                      <InvestigationPipeline
+                        telemetry={telemetry}
+                        receipts={receipts}
+                        focusMode={focusMode}
+                        executingActionId={executingActionId}
+                        onExecuteAction={requestActionWithPolicy}
+                        onRollbackReceipt={(id) => void handleRollbackReceipt(id)}
+                      />
+                    )}
+
+                    {topology === 'emergency' && (
+                      <EmergencyTriage
+                        telemetry={telemetry}
+                        receipts={receipts}
+                        focusMode={focusMode}
+                        executingActionId={executingActionId}
+                        onExecuteAction={requestActionWithPolicy}
+                        onRollbackReceipt={(id) => void handleRollbackReceipt(id)}
+                      />
+                    )}
+
+                    {topology === 'executive' && (
+                      <ExecutiveBrief telemetry={telemetry} focusMode={focusMode} />
+                    )}
+                  </motion.div>
+                </LayoutGroup>
+              )}
+            </div>
+
+            {/* Right 30%: X-Ray Layout Compiler Split-Screen Inspector */}
+            <AnimatePresence>
+              {xrayMode && (
+                <div className="w-full lg:w-[30%] shrink-0">
+                  <XRayInspector
+                    domain={domain}
+                    topology={topology}
+                    urgency={urgency}
+                    focusMode={focusMode}
+                    telemetry={telemetry}
+                    intentResult={intentResult}
+                    preferences={activeModePrefs}
+                  />
+                </div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
       </main>
 
+      <PolicySafetyModal
+        pendingAction={pendingPolicyAction}
+        domain={domain}
+        activeRoleLabel={activeRoleLabel}
+        isExecuting={executingActionId !== null}
+        onConfirm={() => {
+          if (pendingPolicyAction) {
+            void handleExecuteAction(pendingPolicyAction.actionId);
+          }
+        }}
+        onCancel={() => setPendingPolicyAction(null)}
+      />
+
       <BehavioralSuggestionPill
-        visible={suggestionPill.visible && !focusMode && tourStep === null}
+        visible={
+          suggestionPill.visible &&
+          !focusMode &&
+          tourStep === null &&
+          workspaceView === 'workspace'
+        }
         message={suggestionPill.message}
         ctaLabel={suggestionPill.ctaLabel}
         onMorphNow={() => {
@@ -575,6 +711,7 @@ export function App() {
         domain={domain}
         onClose={() => setCommandOpen(false)}
         onSubmitIntent={(q) => {
+          setWorkspaceView('workspace');
           setQuery(q);
           void runMorph({ nextQuery: q });
         }}

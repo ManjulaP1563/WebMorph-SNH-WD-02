@@ -9,8 +9,10 @@ import {
   WidgetPreferences,
 } from '../types/webmorph';
 
+const API_BASE = ((import.meta as { env?: Record<string, string> }).env?.VITE_API_URL || '').replace(/\/$/, '');
+
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(`${API_BASE}${url}`, {
     headers: { 'Content-Type': 'application/json' },
     ...options,
   });

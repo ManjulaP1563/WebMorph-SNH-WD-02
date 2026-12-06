@@ -5,6 +5,8 @@ import {
   Bell,
   ChevronDown,
   Code2,
+  Columns2,
+  Cpu,
   Eye,
   Flame,
   LayoutGrid,
@@ -58,6 +60,12 @@ interface HeaderProps {
   onToggleFocusMode: () => void;
   xrayMode: boolean;
   onToggleXrayMode: (xray: boolean) => void;
+  workspaceView: 'workspace' | 'benchmarks';
+  onChangeWorkspaceView: (view: 'workspace' | 'benchmarks') => void;
+  compareMode: boolean;
+  onToggleCompareMode: () => void;
+  backendStatus: 'waking' | 'live' | 'offline';
+  onActiveRoleLabelChange?: (label: string) => void;
   topology: TopologyType;
   incidentActive: boolean;
   onSimulateIncident: () => void;
@@ -156,6 +164,12 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleFocusMode,
   xrayMode,
   onToggleXrayMode,
+  workspaceView,
+  onChangeWorkspaceView,
+  compareMode,
+  onToggleCompareMode,
+  backendStatus,
+  onActiveRoleLabelChange,
   topology,
   incidentActive,
   onSimulateIncident,
@@ -208,6 +222,10 @@ export const Header: React.FC<HeaderProps> = ({
     domainRoles.find((r) => r.id === selectedRoleId) ??
     domainRoles.find((r) => r.topology === topology) ??
     domainRoles[0];
+
+  useEffect(() => {
+    onActiveRoleLabelChange?.(activeRole.label);
+  }, [activeRole.label, onActiveRoleLabelChange]);
 
   const handleToggleVoice = () => {
     if (!SpeechCtor) {
@@ -453,37 +471,70 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </form>
 
-        {/* Right: Live UI | X-Ray Schema + Incident + Focus + PRO */}
+        {/* Right: Workspace/Benchmarks + X-Ray + Incident + Focus */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Live UI | X-Ray Schema Toggle Pill */}
+          {/* Live Workspace | Engine & Benchmarks Switcher */}
           <div
             className="hidden md:flex items-center bg-[#111827] border border-[#1F2937] rounded-lg p-0.5"
             role="group"
-            aria-label="Viewport Mode"
+            aria-label="Workspace View Switcher"
           >
             <button
               type="button"
-              onClick={() => onToggleXrayMode(false)}
+              onClick={() => onChangeWorkspaceView('workspace')}
               className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all ${
-                !xrayMode ? 'bg-[#1F2937] text-white' : 'text-slate-400 hover:text-slate-200'
+                workspaceView === 'workspace'
+                  ? 'bg-[#1F2937] text-white'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <LayoutGrid className="w-3 h-3" />
-              <span>Live UI</span>
+              <LayoutGrid className="w-3 h-3 text-[#A3E635]" />
+              <span>Live Workspace</span>
             </button>
             <button
               type="button"
-              onClick={() => onToggleXrayMode(true)}
+              onClick={() => onChangeWorkspaceView('benchmarks')}
               className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all ${
-                xrayMode
-                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/40'
+                workspaceView === 'benchmarks'
+                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
-              <Code2 className="w-3 h-3" />
-              <span>X-Ray Schema</span>
+              <Cpu className="w-3 h-3" />
+              <span>Engine &amp; Benchmarks</span>
             </button>
           </div>
+
+          {/* Live UI | X-Ray Schema Toggle Pill */}
+          {workspaceView === 'workspace' && (
+            <div
+              className="hidden xl:flex items-center bg-[#111827] border border-[#1F2937] rounded-lg p-0.5"
+              role="group"
+              aria-label="Viewport Mode"
+            >
+              <button
+                type="button"
+                onClick={() => onToggleXrayMode(false)}
+                className={`px-2 py-1 rounded-md text-xs font-medium flex items-center gap-1 transition-all ${
+                  !xrayMode ? 'bg-[#1F2937] text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <span>Live UI</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleXrayMode(true)}
+                className={`px-2 py-1 rounded-md text-xs font-medium flex items-center gap-1 transition-all ${
+                  xrayMode
+                    ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/40'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Code2 className="w-3 h-3" />
+                <span>X-Ray</span>
+              </button>
+            </div>
+          )}
 
           {!focusMode && !isEmergency && (
             <button
@@ -609,7 +660,59 @@ export const Header: React.FC<HeaderProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {/* Subtle Render Backend Wakeup Status Pill */}
+            <span
+              title={
+                backendStatus === 'live'
+                  ? 'Connected to live backend telemetry'
+                  : backendStatus === 'waking'
+                    ? 'Rendering instant seed telemetry while Render API wakes up'
+                    : 'Using optimistic local seed (API unreachable)'
+              }
+              className={`px-2.5 py-1 rounded-md border text-[11px] font-mono flex items-center gap-1.5 ${
+                backendStatus === 'live'
+                  ? 'border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]'
+                  : backendStatus === 'waking'
+                    ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-300'
+                    : 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  backendStatus === 'live'
+                    ? 'bg-[#10B981]'
+                    : backendStatus === 'waking'
+                      ? 'bg-cyan-400 animate-pulse'
+                      : 'bg-amber-400'
+                }`}
+              />
+              <span>
+                {backendStatus === 'live'
+                  ? 'API Live'
+                  : backendStatus === 'waking'
+                    ? 'Waking Render API…'
+                    : 'Seed Active'}
+              </span>
+            </span>
+
+            {/* Compare: Static vs. Morphed Toolbar Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                if (workspaceView !== 'workspace') onChangeWorkspaceView('workspace');
+                onToggleCompareMode();
+              }}
+              className={`px-3 py-1 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-all ${
+                compareMode && workspaceView === 'workspace'
+                  ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-300 shadow-[0_0_16px_rgba(6,182,212,0.18)]'
+                  : 'border-[#1F2937] bg-[#111827] text-slate-300 hover:border-slate-600'
+              }`}
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span>Compare: Static vs. Morphed</span>
+            </button>
+
             <span className="text-xs text-slate-500">Urgency level</span>
             <div className="flex items-center bg-[#111827] border border-[#1F2937] rounded-lg p-0.5">
               {(['all', 'elevated', 'critical'] as UrgencyLevel[]).map((level) => {
