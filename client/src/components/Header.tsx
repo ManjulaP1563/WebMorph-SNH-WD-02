@@ -294,12 +294,12 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="border-b border-[#1F2937] bg-[#0B0F19]/95 backdrop-blur sticky top-0 z-30">
       {/* Top Primary Bar */}
       <div
-        className={`max-w-[1440px] mx-auto px-6 h-16 flex items-center justify-between gap-3 ${
+        className={`max-w-[1440px] mx-auto px-4 xl:px-6 h-16 flex items-center justify-between gap-2 xl:gap-2.5 ${
           !focusMode && !isEmergency ? 'border-b border-[#1F2937]/70' : ''
         }`}
       >
         {/* Left: Logo + Domain Switcher */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onResetWorkspace}
@@ -353,7 +353,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="px-2.5 py-1.5 rounded-lg border border-[#1F2937] bg-[#111827] hover:border-slate-600 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors"
             >
               <UserCheck className="w-3.5 h-3.5 text-[#A3E635]" />
-              <span className="text-slate-400 hidden xl:inline">Role:</span>
+              <span className="text-slate-400 hidden 2xl:inline">Role:</span>
               <span>{activeRole.label}</span>
               <ChevronDown className="w-3 h-3 text-slate-500" />
             </button>
@@ -396,7 +396,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Center: Natural Language + Voice-to-Morph Intent Bar */}
-        <form onSubmit={handleSubmit} className="flex-1 max-w-lg relative">
+        <form onSubmit={handleSubmit} className="flex-1 min-w-[120px] max-w-md relative">
           <div className="relative flex items-center">
             <Search className="w-4 h-4 text-slate-500 absolute left-3.5 pointer-events-none" />
             <input
@@ -552,10 +552,10 @@ export const Header: React.FC<HeaderProps> = ({
                   incidentActive ? 'bg-[#F43F5E] animate-ping' : 'bg-[#A3E635]'
                 }`}
               />
-              <span className="hidden xl:inline">
+              <span className="hidden 2xl:inline">
                 {incidentActive ? 'Live Incident' : 'All systems live'}
               </span>
-              <span className="text-[11px] text-slate-400 xl:border-l xl:border-[#1F2937] xl:pl-2">
+              <span className="text-[11px] text-slate-400 2xl:border-l 2xl:border-[#1F2937] 2xl:pl-2">
                 {incidentActive ? 'Spike +3x' : 'Simulate'}
               </span>
             </button>
@@ -619,7 +619,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={onSimulateIncident}
                 aria-label="Alerts"
-                className="relative p-2 rounded-lg border border-[#1F2937] bg-[#111827] text-slate-400 hover:text-slate-200 transition-colors hidden xl:flex"
+                className="relative p-2 rounded-lg border border-[#1F2937] bg-[#111827] text-slate-400 hover:text-slate-200 transition-colors hidden 2xl:flex"
               >
                 <Bell className="w-4 h-4" />
                 {incidentActive && (

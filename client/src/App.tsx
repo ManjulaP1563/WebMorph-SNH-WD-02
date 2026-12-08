@@ -183,9 +183,15 @@ export function App() {
       if (syncTimeframe) {
         void fetchTelemetry(targetDomain, syncTimeframe).catch(() => undefined);
       }
-      setTelemetryByDomain((prev) => ({ ...prev, [targetDomain]: baseRes.telemetry }));
-      setReceiptsByDomain((prev) => ({ ...prev, [targetDomain]: baseRes.receipts }));
-      setStoredPrefs(prefsRes);
+      if (baseRes?.telemetry?.kpis?.primaryMetric?.xLabels && baseRes?.telemetry?.kpis?.queueMetric?.columns) {
+        setTelemetryByDomain((prev) => ({ ...prev, [targetDomain]: baseRes.telemetry }));
+      }
+      if (Array.isArray(baseRes?.receipts)) {
+        setReceiptsByDomain((prev) => ({ ...prev, [targetDomain]: baseRes.receipts }));
+      }
+      if (prefsRes && typeof prefsRes === 'object' && prefsRes.modes) {
+        setStoredPrefs(prefsRes);
+      }
       setBackendStatus('live');
     } catch (err) {
       console.warn('Backend still waking or unavailable, using optimistic seed:', err);

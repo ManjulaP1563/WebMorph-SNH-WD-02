@@ -142,7 +142,7 @@ export const EngineBenchmarksView: React.FC<EngineBenchmarksViewProps> = ({
       </div>
 
       {/* 5-Stage Visual Morph Pipeline Diagram */}
-      <div className="rounded-2xl border border-[#1F2937] bg-[#111827] p-6">
+      <div className="rounded-2xl border border-[#1F2937] bg-[#111827] p-5 sm:p-6 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
           <div>
             <h2 className="text-base font-semibold text-white flex items-center gap-2">
@@ -158,7 +158,7 @@ export const EngineBenchmarksView: React.FC<EngineBenchmarksViewProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr_auto_1fr] gap-2.5 items-stretch">
+        <div className="flex flex-col lg:flex-row items-stretch gap-2 w-full">
           {PIPELINE_STAGES.map((st, idx) => {
             const active = selectedStage === idx;
             return (
@@ -166,16 +166,16 @@ export const EngineBenchmarksView: React.FC<EngineBenchmarksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedStage(idx)}
-                  className={`text-left rounded-xl border p-4 transition-all flex flex-col justify-between ${
+                  className={`min-w-0 flex-1 text-left rounded-xl border p-3.5 xl:p-4 transition-all flex flex-col justify-between overflow-hidden ${
                     active
                       ? 'border-cyan-400/70 bg-cyan-950/25 shadow-[0_0_24px_rgba(6,182,212,0.16)]'
                       : 'border-[#1F2937] bg-[#0B0F19] hover:border-slate-600'
                   }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-1.5 mb-2">
                       <span
-                        className={`px-2 py-0.5 rounded font-mono text-[10px] font-semibold ${
+                        className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold shrink-0 ${
                           active
                             ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/40'
                             : 'bg-[#1F2937] text-slate-300'
@@ -183,21 +183,23 @@ export const EngineBenchmarksView: React.FC<EngineBenchmarksViewProps> = ({
                       >
                         STAGE {st.id}
                       </span>
-                      <span className="text-[10px] font-mono text-[#A3E635]">{st.latency}</span>
+                      <span className="text-[10px] font-mono text-[#A3E635] truncate">
+                        {st.latency}
+                      </span>
                     </div>
-                    <div className="text-sm font-semibold text-white">{st.name}</div>
+                    <div className="text-sm font-semibold text-white leading-snug">{st.name}</div>
                     <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
                       {st.summary}
                     </p>
                   </div>
-                  <div className="mt-3 pt-2 border-t border-[#1F2937] text-[10px] font-mono text-slate-500 truncate">
+                  <div className="mt-3 pt-2 border-t border-[#1F2937] text-[10px] font-mono text-slate-500 truncate w-full">
                     {st.contract}
                   </div>
                 </button>
 
                 {idx < PIPELINE_STAGES.length - 1 && (
-                  <div className="hidden lg:flex items-center justify-center text-cyan-500/60">
-                    <ArrowRight className="w-4 h-4" />
+                  <div className="hidden lg:flex items-center justify-center text-cyan-500/60 shrink-0">
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </div>
                 )}
               </React.Fragment>
@@ -207,13 +209,13 @@ export const EngineBenchmarksView: React.FC<EngineBenchmarksViewProps> = ({
 
         {/* Live Selected Stage Inspector Strip */}
         <div className="mt-4 rounded-xl border border-[#1F2937] bg-[#0B0F19] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
             <span className="font-mono text-cyan-300">
               Stage {stage.id} ({stage.name})
             </span>
             <span className="text-slate-400">· Contract:</span>
-            <code className="font-mono text-slate-200 bg-[#111827] px-2 py-0.5 rounded border border-[#1F2937]">
+            <code className="font-mono text-slate-200 bg-[#111827] px-2 py-0.5 rounded border border-[#1F2937] break-all">
               {stage.contract}
             </code>
           </div>
