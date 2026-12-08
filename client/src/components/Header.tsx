@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Activity,
   ArrowUpRight,
-  Bell,
   ChevronDown,
   Code2,
   Columns2,
@@ -290,6 +288,85 @@ export const Header: React.FC<HeaderProps> = ({
     onSubmitQuery(query);
   };
 
+  const renderSearchForm = (className: string) => (
+    <form onSubmit={handleSubmit} className={`relative ${className}`}>
+      <div
+        className={`w-full min-w-0 flex items-center gap-2 bg-[#111827] border rounded-lg px-3 py-1.5 overflow-hidden transition-colors ${
+          isListening
+            ? 'border-[#F43F5E]/80 shadow-[0_0_16px_rgba(244,63,94,0.22)]'
+            : focusMode
+              ? 'border-slate-500 focus-within:border-[#A3E635]'
+              : 'border-[#1F2937] focus-within:border-indigo-500/70'
+        }`}
+      >
+        <Search className="w-4 h-4 text-slate-500 shrink-0 pointer-events-none" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          placeholder={
+            isListening
+              ? 'Listening — speak an operational intent...'
+              : isEmergency
+                ? domain === 'fintech'
+                  ? 'Urgent Server Outage — Critical Triage'
+                  : 'Critical ICU SpO2 Drop & Trauma Surge'
+                : 'What do you want to accomplish?'
+          }
+          aria-label="What do you want to accomplish?"
+          className="flex-1 min-w-0 bg-transparent text-sm text-slate-100 placeholder:text-slate-500 outline-none py-0.5"
+        />
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isMorphing && (
+            <Sparkles className="w-3.5 h-3.5 text-indigo-400 animate-spin shrink-0" />
+          )}
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            title={
+              !speechSupported
+                ? 'Voice input unsupported in this browser — type or press Cmd+K'
+                : isListening
+                  ? 'Stop voice input'
+                  : 'Voice-to-Morph command'
+            }
+            aria-label="Voice-to-Morph command"
+            className={`relative p-1.5 rounded-md border transition-all shrink-0 ${
+              isListening
+                ? 'border-[#F43F5E] bg-[#F43F5E]/20 text-[#F43F5E]'
+                : speechSupported
+                  ? 'border-[#1F2937] bg-[#0B0F19] text-slate-400 hover:text-[#A3E635] hover:border-[#A3E635]/40'
+                  : 'border-[#1F2937] bg-[#0B0F19] text-slate-600 hover:text-slate-400'
+            }`}
+          >
+            {isListening && (
+              <span className="absolute -inset-0.5 rounded-md border border-[#F43F5E] animate-ping opacity-60 pointer-events-none" />
+            )}
+            {speechSupported ? (
+              <Mic className="w-3.5 h-3.5" />
+            ) : (
+              <MicOff className="w-3.5 h-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            title="Open Command Palette (Cmd+K)"
+            className="inline-flex shrink-0 px-2 py-0.5 rounded border border-[#1F2937] bg-[#0B0F19] text-[11px] font-mono text-slate-400 hover:text-slate-200 hover:border-slate-600 transition-colors"
+          >
+            ⌘ K
+          </button>
+        </div>
+      </div>
+
+      {voiceNotice && (
+        <div className="absolute left-0 right-0 top-full mt-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-[#111827] text-[11px] text-amber-300 shadow-lg z-40">
+          {voiceNotice}
+        </div>
+      )}
+    </form>
+  );
+
   return (
     <header className="border-b border-[#1F2937] bg-[#0B0F19]/95 backdrop-blur sticky top-0 z-30">
       {/* Top Primary Bar */}
@@ -353,7 +430,6 @@ export const Header: React.FC<HeaderProps> = ({
               className="px-2.5 py-1.5 rounded-lg border border-[#1F2937] bg-[#111827] hover:border-slate-600 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors"
             >
               <UserCheck className="w-3.5 h-3.5 text-[#A3E635]" />
-              <span className="text-slate-400 hidden 2xl:inline">Role:</span>
               <span>{activeRole.label}</span>
               <ChevronDown className="w-3 h-3 text-slate-500" />
             </button>
@@ -395,83 +471,12 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Center: Natural Language + Voice-to-Morph Intent Bar */}
-        <form onSubmit={handleSubmit} className="flex-1 min-w-0 max-w-md relative">
-          <div
-            className={`w-full min-w-0 flex items-center gap-2 bg-[#111827] border rounded-lg px-3 py-1.5 transition-colors ${
-              isListening
-                ? 'border-[#F43F5E]/80 shadow-[0_0_16px_rgba(244,63,94,0.22)]'
-                : focusMode
-                  ? 'border-slate-500 focus-within:border-[#A3E635]'
-                  : 'border-[#1F2937] focus-within:border-indigo-500/70'
-            }`}
-          >
-            <Search className="w-4 h-4 text-slate-500 shrink-0 pointer-events-none" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => onQueryChange(e.target.value)}
-              placeholder={
-                isListening
-                  ? 'Listening — speak an operational intent...'
-                  : isEmergency
-                    ? domain === 'fintech'
-                      ? 'Urgent Server Outage — Critical Triage'
-                      : 'Critical ICU SpO2 Drop & Trauma Surge'
-                    : 'What do you want to accomplish?'
-              }
-              aria-label="What do you want to accomplish?"
-              className="flex-1 min-w-0 bg-transparent text-sm text-slate-100 placeholder:text-slate-500 outline-none py-0.5"
-            />
-            <div className="flex items-center gap-1.5 shrink-0">
-              {isMorphing && (
-                <Sparkles className="w-3.5 h-3.5 text-indigo-400 animate-spin shrink-0" />
-              )}
-              <button
-                type="button"
-                onClick={handleToggleVoice}
-                title={
-                  !speechSupported
-                    ? 'Voice input unsupported in this browser — type or press Cmd+K'
-                    : isListening
-                      ? 'Stop voice input'
-                      : 'Voice-to-Morph command'
-                }
-                aria-label="Voice-to-Morph command"
-                className={`relative p-1.5 rounded-md border transition-all shrink-0 ${
-                  isListening
-                    ? 'border-[#F43F5E] bg-[#F43F5E]/20 text-[#F43F5E]'
-                    : speechSupported
-                      ? 'border-[#1F2937] bg-[#0B0F19] text-slate-400 hover:text-[#A3E635] hover:border-[#A3E635]/40'
-                      : 'border-[#1F2937] bg-[#0B0F19] text-slate-600 hover:text-slate-400'
-                }`}
-              >
-                {isListening && (
-                  <span className="absolute -inset-0.5 rounded-md border border-[#F43F5E] animate-ping opacity-60 pointer-events-none" />
-                )}
-                {speechSupported ? (
-                  <Mic className="w-3.5 h-3.5" />
-                ) : (
-                  <MicOff className="w-3.5 h-3.5" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenCommandPalette}
-                title="Open Command Palette (Cmd+K)"
-                className="hidden 2xl:inline-flex shrink-0 px-2 py-0.5 rounded border border-[#1F2937] bg-[#0B0F19] text-[11px] font-mono text-slate-400 hover:text-slate-200 hover:border-slate-600 transition-colors"
-              >
-                ⌘ K
-              </button>
-            </div>
-          </div>
-
-          {voiceNotice && (
-            <div className="absolute left-0 right-0 top-full mt-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-[#111827] text-[11px] text-amber-300 shadow-lg z-40">
-              {voiceNotice}
-            </div>
-          )}
-        </form>
+        {/* Center: Natural Language + Voice-to-Morph Intent Bar (top row at 2xl+, or in Focus/Emergency) */}
+        {renderSearchForm(
+          focusMode || isEmergency
+            ? 'flex-1 min-w-[220px] max-w-lg'
+            : 'hidden 2xl:block flex-1 min-w-[260px] max-w-md'
+        )}
 
         {/* Right: Workspace/Benchmarks + X-Ray + Incident + Focus */}
         <div className="flex items-center gap-2 shrink-0">
@@ -554,10 +559,7 @@ export const Header: React.FC<HeaderProps> = ({
                   incidentActive ? 'bg-[#F43F5E] animate-ping' : 'bg-[#A3E635]'
                 }`}
               />
-              <span className="hidden 2xl:inline">
-                {incidentActive ? 'Live Incident' : 'All systems live'}
-              </span>
-              <span className="text-[11px] text-slate-400 2xl:border-l 2xl:border-[#1F2937] 2xl:pl-2">
+              <span className="text-[11px] text-slate-400">
                 {incidentActive ? 'Spike +3x' : 'Simulate'}
               </span>
             </button>
@@ -614,35 +616,14 @@ export const Header: React.FC<HeaderProps> = ({
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           )}
-
-          {!focusMode && !isEmergency && (
-            <>
-              <button
-                type="button"
-                onClick={onSimulateIncident}
-                aria-label="Alerts"
-                className="relative p-2 rounded-lg border border-[#1F2937] bg-[#111827] text-slate-400 hover:text-slate-200 transition-colors hidden 2xl:flex"
-              >
-                <Bell className="w-4 h-4" />
-                {incidentActive && (
-                  <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#F43F5E]" />
-                )}
-              </button>
-
-              <div className="hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#1F2937] bg-[#111827] text-xs font-mono font-medium text-slate-200">
-                <Activity className="w-3 h-3 text-[#A3E635]" />
-                <span>PRO</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
-              </div>
-            </>
-          )}
         </div>
       </div>
 
-      {/* Sub-header: Quick Intents & Urgency Level */}
+      {/* Sub-header: Intent Search (<2xl) + Quick Intents & Urgency Level */}
       {!focusMode && !isEmergency && (
-        <div className="max-w-[1440px] mx-auto px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-[1440px] mx-auto px-4 xl:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">
+            {renderSearchForm('2xl:hidden w-full sm:w-[270px] xl:w-[300px] shrink-0')}
             <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 mr-1">
               Quick Intents
             </span>
