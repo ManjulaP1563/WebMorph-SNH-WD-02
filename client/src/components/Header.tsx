@@ -396,9 +396,17 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Center: Natural Language + Voice-to-Morph Intent Bar */}
-        <form onSubmit={handleSubmit} className="flex-1 min-w-[120px] max-w-md relative">
-          <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 pointer-events-none" />
+        <form onSubmit={handleSubmit} className="flex-1 min-w-0 max-w-md relative">
+          <div
+            className={`w-full min-w-0 flex items-center gap-2 bg-[#111827] border rounded-lg px-3 py-1.5 transition-colors ${
+              isListening
+                ? 'border-[#F43F5E]/80 shadow-[0_0_16px_rgba(244,63,94,0.22)]'
+                : focusMode
+                  ? 'border-slate-500 focus-within:border-[#A3E635]'
+                  : 'border-[#1F2937] focus-within:border-indigo-500/70'
+            }`}
+          >
+            <Search className="w-4 h-4 text-slate-500 shrink-0 pointer-events-none" />
             <input
               type="text"
               value={query}
@@ -413,17 +421,11 @@ export const Header: React.FC<HeaderProps> = ({
                     : 'What do you want to accomplish?'
               }
               aria-label="What do you want to accomplish?"
-              className={`w-full bg-[#111827] border rounded-lg pl-10 pr-28 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition-colors ${
-                isListening
-                  ? 'border-[#F43F5E]/80 shadow-[0_0_16px_rgba(244,63,94,0.22)]'
-                  : focusMode
-                    ? 'border-slate-500 focus:border-[#A3E635]'
-                    : 'border-[#1F2937] focus:border-indigo-500/70'
-              }`}
+              className="flex-1 min-w-0 bg-transparent text-sm text-slate-100 placeholder:text-slate-500 outline-none py-0.5"
             />
-            <div className="absolute right-2 flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {isMorphing && (
-                <Sparkles className="w-3.5 h-3.5 text-indigo-400 animate-spin" />
+                <Sparkles className="w-3.5 h-3.5 text-indigo-400 animate-spin shrink-0" />
               )}
               <button
                 type="button"
@@ -436,7 +438,7 @@ export const Header: React.FC<HeaderProps> = ({
                       : 'Voice-to-Morph command'
                 }
                 aria-label="Voice-to-Morph command"
-                className={`relative p-1.5 rounded-md border transition-all ${
+                className={`relative p-1.5 rounded-md border transition-all shrink-0 ${
                   isListening
                     ? 'border-[#F43F5E] bg-[#F43F5E]/20 text-[#F43F5E]'
                     : speechSupported
@@ -457,7 +459,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={onOpenCommandPalette}
                 title="Open Command Palette (Cmd+K)"
-                className="px-2 py-0.5 rounded border border-[#1F2937] bg-[#0B0F19] text-[11px] font-mono text-slate-400 hover:text-slate-200 hover:border-slate-600 transition-colors"
+                className="hidden 2xl:inline-flex shrink-0 px-2 py-0.5 rounded border border-[#1F2937] bg-[#0B0F19] text-[11px] font-mono text-slate-400 hover:text-slate-200 hover:border-slate-600 transition-colors"
               >
                 ⌘ K
               </button>
