@@ -2,6 +2,7 @@ export type DomainId = 'fintech' | 'healthcare';
 export type TopologyType = 'overview' | 'investigation' | 'emergency' | 'executive';
 export type UrgencyLevel = 'all' | 'elevated' | 'critical';
 export type DensityLevel = 'compact' | 'balanced' | 'spacious' | 'high-contrast';
+export type TimeframeId = '24h' | '7d' | '30d';
 
 export interface WidgetPreferences {
   pinned: string[];

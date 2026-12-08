@@ -4,6 +4,7 @@ import {
   ActionRollbackRequest,
   DomainId,
   IntentMorphRequest,
+  TimeframeId,
   WidgetPreferences,
 } from '../types/schema.js';
 import { classifyIntent } from '../services/intentClassifier.js';
@@ -21,6 +22,11 @@ export const apiRouter = Router();
 
 function parseDomain(raw: unknown): DomainId {
   return raw === 'healthcare' ? 'healthcare' : 'fintech';
+}
+
+function parseTimeframe(raw: unknown): TimeframeId | undefined {
+  if (raw === '24h' || raw === '7d' || raw === '30d') return raw;
+  return undefined;
 }
 
 apiRouter.get('/health', (_req, res) => {
@@ -51,9 +57,11 @@ apiRouter.post('/intent/morph', async (req, res) => {
 
 apiRouter.get('/telemetry', (req, res) => {
   const domain = parseDomain(req.query.domain);
+  const timeframe = parseTimeframe(req.query.timeframe);
   res.json({
-    telemetry: getTelemetry(domain),
+    telemetry: getTelemetry(domain, timeframe),
     receipts: getReceipts(domain),
+    timeframe: timeframe ?? (domain === 'fintech' ? '30d' : '7d'),
   });
 });
 

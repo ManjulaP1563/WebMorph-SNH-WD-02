@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
+  Check,
   ChevronDown,
   Eye,
   EyeOff,
@@ -9,7 +10,8 @@ import {
   RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react';
-import { TelemetryState, WidgetPreferences } from '../../types/webmorph';
+import { TelemetryState, TimeframeId, WidgetPreferences } from '../../types/webmorph';
+import { TIMEFRAME_LABELS } from '../../data/timeframeScaler';
 import {
   CpuSegmentMeter,
   HealthBarStrip,
@@ -20,6 +22,8 @@ import {
 interface OverviewGridProps {
   telemetry: TelemetryState;
   preferences: WidgetPreferences;
+  timeframe: TimeframeId;
+  onTimeframeChange: (tf: TimeframeId) => void;
   focusMode?: boolean;
   onTogglePin: (widgetId: string) => void;
   onToggleHide: (widgetId: string) => void;
@@ -130,6 +134,8 @@ const CardChrome: React.FC<CardChromeProps> = ({
 export const OverviewGrid: React.FC<OverviewGridProps> = ({
   telemetry,
   preferences,
+  timeframe,
+  onTimeframeChange,
   focusMode = false,
   onTogglePin,
   onToggleHide,
@@ -138,28 +144,43 @@ export const OverviewGrid: React.FC<OverviewGridProps> = ({
   onRefresh,
 }) => {
   const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [timeWindow, setTimeWindow] = useState<'Last 30 days' | 'Last 7 days' | 'Last 24 hours'>(
-    'Last 30 days'
-  );
+  const [timeframeOpen, setTimeframeOpen] = useState(false);
+  const timeframeRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (timeframeRef.current && !timeframeRef.current.contains(e.target as Node)) {
+        setTimeframeOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, []);
 
   const { kpis } = telemetry;
   const isHidden = (id: string) => preferences.hidden.includes(id);
   const isPinned = (id: string) => preferences.pinned.includes(id);
 
-  const allWidgetDefs = [
-    { id: kpis.primaryMetric.id, label: kpis.primaryMetric.title },
-    { id: kpis.secondaryUsers.id, label: kpis.secondaryUsers.title },
-    { id: kpis.queueMetric.id, label: kpis.queueMetric.title },
-    { id: kpis.alertCounter.id, label: kpis.alertCounter.title },
-    { id: kpis.computeLoad.id, label: kpis.computeLoad.title },
-    { id: kpis.ticketQueue.id, label: kpis.ticketQueue.title },
-    { id: kpis.latencyMetric.id, label: kpis.latencyMetric.title },
-    { id: kpis.healthStrip.id, label: kpis.healthStrip.title },
-    { id: kpis.rateMetric.id, label: kpis.rateMetric.title },
-    { id: kpis.regionalTraffic.id, label: kpis.regionalTraffic.title },
-  ];
+  const allWidgetDefs = useMemo(
+    () => [
+      { id: kpis.primaryMetric.id, label: kpis.primaryMetric.title },
+      { id: kpis.secondaryUsers.id, label: kpis.secondaryUsers.title },
+      { id: kpis.queueMetric.id, label: kpis.queueMetric.title },
+      { id: kpis.alertCounter.id, label: kpis.alertCounter.title },
+      { id: kpis.computeLoad.id, label: kpis.computeLoad.title },
+      { id: kpis.ticketQueue.id, label: kpis.ticketQueue.title },
+      { id: kpis.latencyMetric.id, label: kpis.latencyMetric.title },
+      { id: kpis.healthStrip.id, label: kpis.healthStrip.title },
+      { id: kpis.rateMetric.id, label: kpis.rateMetric.title },
+      { id: kpis.regionalTraffic.id, label: kpis.regionalTraffic.title },
+    ],
+    [kpis]
+  );
 
-  const hiddenWidgets = allWidgetDefs.filter((w) => isHidden(w.id));
+  const hiddenWidgets = useMemo(
+    () => allWidgetDefs.filter((w) => preferences.hidden.includes(w.id)),
+    [allWidgetDefs, preferences.hidden]
+  );
 
   const sortCol = <T extends { id: string }>(items: T[]) => {
     return [...items]
@@ -642,22 +663,54 @@ export const OverviewGrid: React.FC<OverviewGridProps> = ({
               <span>{telemetry.updatedAt}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                setTimeWindow((prev) =>
-                  prev === 'Last 30 days'
-                    ? 'Last 7 days'
-                    : prev === 'Last 7 days'
-                      ? 'Last 24 hours'
-                      : 'Last 30 days'
-                )
-              }
-              className="px-3 py-1.5 rounded-lg border border-[#1F2937] bg-[#111827] text-xs font-medium text-slate-200 flex items-center gap-2 hover:border-slate-600 transition-colors"
-            >
-              <span>{timeWindow}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
+            <div className="relative" ref={timeframeRef}>
+              <button
+                type="button"
+                onClick={() => setTimeframeOpen((open) => !open)}
+                aria-label="Select Timeframe"
+                aria-expanded={timeframeOpen}
+                className="px-3 py-1.5 rounded-lg border border-[#1F2937] bg-[#111827] text-xs font-medium text-slate-200 flex items-center gap-2 hover:border-slate-600 transition-colors"
+              >
+                <span>{TIMEFRAME_LABELS[timeframe]}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              </button>
+
+              {timeframeOpen && (
+                <div
+                  role="menu"
+                  aria-label="Timeframe Options"
+                  className="absolute right-0 top-full mt-1.5 w-48 rounded-xl border border-[#1F2937] bg-[#111827] shadow-2xl p-1.5 z-40"
+                >
+                  {(['24h', '7d', '30d'] as TimeframeId[]).map((tf) => {
+                    const active = timeframe === tf;
+                    return (
+                      <button
+                        key={tf}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onTimeframeChange(tf);
+                          setTimeframeOpen(false);
+                        }}
+                        className={`w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
+                          active
+                            ? 'bg-[#1F2937] text-white'
+                            : 'text-slate-300 hover:bg-[#151E30] hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#0B0F19] text-[#A3E635]">
+                            {tf}
+                          </span>
+                          <span>{TIMEFRAME_LABELS[tf]}</span>
+                        </span>
+                        {active && <Check className="w-3.5 h-3.5 text-[#A3E635]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             <button
               type="button"

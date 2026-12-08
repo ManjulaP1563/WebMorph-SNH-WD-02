@@ -4,6 +4,7 @@ import {
   IntentMorphResponse,
   StoredPreferences,
   TelemetryState,
+  TimeframeId,
   TopologyType,
   UrgencyLevel,
   WidgetPreferences,
@@ -23,9 +24,10 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function fetchTelemetry(domain: DomainId) {
-  return requestJson<{ telemetry: TelemetryState; receipts: ActionReceipt[] }>(
-    `/api/telemetry?domain=${domain}`
+export function fetchTelemetry(domain: DomainId, timeframe?: TimeframeId) {
+  const tfQuery = timeframe ? `&timeframe=${timeframe}` : '';
+  return requestJson<{ telemetry: TelemetryState; receipts: ActionReceipt[]; timeframe?: TimeframeId }>(
+    `/api/telemetry?domain=${domain}${tfQuery}`
   );
 }
 

@@ -1,6 +1,6 @@
 import { createInitialFintechTelemetry } from '../data/fintechTelemetry.js';
 import { createInitialHealthcareTelemetry } from '../data/healthcareTelemetry.js';
-import { ActionReceipt, DomainId, TelemetryState } from '../types/schema.js';
+import { ActionReceipt, DomainId, TelemetryState, TimeframeId } from '../types/schema.js';
 
 const telemetryStore: Record<DomainId, TelemetryState> = {
   fintech: createInitialFintechTelemetry(),
@@ -21,8 +21,68 @@ function nowTimeUtc(): string {
   return new Date().toISOString().slice(11, 19) + ' UTC';
 }
 
-export function getTelemetry(domain: DomainId): TelemetryState {
-  return telemetryStore[domain];
+export function getTelemetry(domain: DomainId, timeframe?: TimeframeId): TelemetryState {
+  const base = telemetryStore[domain];
+  if (!timeframe) return base;
+
+  const next = deepClone(base);
+  if (domain === 'fintech') {
+    if (timeframe === '7d') {
+      next.kpis.primaryMetric.value = '$612.4K';
+      next.kpis.primaryMetric.delta = '9.4%';
+      next.kpis.primaryMetric.deltaSub = '+$52.6K';
+      next.kpis.primaryMetric.subtitle = 'vs. previous 7 days';
+      next.kpis.primaryMetric.xLabels = ['DAY 1', 'DAY 4', 'TODAY'];
+      next.kpis.secondaryUsers.value = '39.6K';
+      next.kpis.queueMetric.value = '$118,450';
+      next.kpis.queueMetric.subtitle = '15 transfers awaiting settlement';
+      if (!base.incidentActive && base.kpis.alertCounter.count === 47) {
+        next.kpis.alertCounter.count = 19;
+        next.kpis.alertCounter.rateText = '0.31% failure rate';
+      }
+      if (!base.incidentActive && base.kpis.latencyMetric.valueMs === 142) {
+        next.kpis.latencyMetric.valueMs = 134;
+      }
+    } else if (timeframe === '24h') {
+      next.kpis.primaryMetric.value = '$94.8K';
+      next.kpis.primaryMetric.delta = '14.6%';
+      next.kpis.primaryMetric.deltaSub = '+$12.1K';
+      next.kpis.primaryMetric.subtitle = 'vs. previous 24 hours';
+      next.kpis.primaryMetric.xLabels = ['00:00', '12:00', 'NOW'];
+      next.kpis.secondaryUsers.value = '14.8K';
+      next.kpis.queueMetric.value = '$62,180';
+      next.kpis.queueMetric.subtitle = '8 transfers awaiting settlement';
+      if (!base.incidentActive && base.kpis.alertCounter.count === 47) {
+        next.kpis.alertCounter.count = 7;
+        next.kpis.alertCounter.rateText = '0.24% failure rate';
+      }
+      if (!base.incidentActive && base.kpis.latencyMetric.valueMs === 142) {
+        next.kpis.latencyMetric.valueMs = 128;
+      }
+    }
+  } else {
+    if (timeframe === '30d') {
+      next.kpis.primaryMetric.value = '5,840';
+      next.kpis.primaryMetric.delta = '11.2%';
+      next.kpis.primaryMetric.deltaSub = '+588 discharged';
+      next.kpis.primaryMetric.subtitle = 'vs. previous 30 days';
+      next.kpis.primaryMetric.xLabels = ['DAY 1', 'DAY 15', 'DAY 30'];
+      if (!base.incidentActive && base.kpis.alertCounter.count === 14) {
+        next.kpis.alertCounter.count = 42;
+      }
+    } else if (timeframe === '24h') {
+      next.kpis.primaryMetric.value = '218';
+      next.kpis.primaryMetric.delta = '6.8%';
+      next.kpis.primaryMetric.deltaSub = '+14 discharged';
+      next.kpis.primaryMetric.subtitle = 'vs. previous 24 hours';
+      next.kpis.primaryMetric.xLabels = ['00:00', '12:00', 'NOW'];
+      if (!base.incidentActive && base.kpis.alertCounter.count === 14) {
+        next.kpis.alertCounter.count = 6;
+      }
+    }
+  }
+
+  return next;
 }
 
 export function getReceipts(domain: DomainId): ActionReceipt[] {

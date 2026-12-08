@@ -11,12 +11,14 @@ import {
   updatePreferences,
 } from './api/client';
 import { SEED_TELEMETRY } from './data/seedTelemetry';
+import { projectTelemetryForTimeframe } from './data/timeframeScaler';
 import {
   ActionReceipt,
   DomainId,
   IntentMorphResponse,
   StoredPreferences,
   TelemetryState,
+  TimeframeId,
   TopologyType,
   UrgencyLevel,
   WidgetPreferences,
@@ -105,6 +107,7 @@ function buildOptimisticMorphFallback(
 
 export function App() {
   const [domain, setDomain] = useState<DomainId>('fintech');
+  const [timeframe, setTimeframe] = useState<TimeframeId>('30d');
   const [topology, setTopology] = useState<TopologyType>('overview');
   const [urgency, setUrgency] = useState<UrgencyLevel>('elevated');
   const [focusMode, setFocusMode] = useState(false);
@@ -157,7 +160,11 @@ export function App() {
     targetQuery: '',
   });
 
-  const telemetry = telemetryByDomain[domain];
+  const rawTelemetry = telemetryByDomain[domain];
+  const telemetry = useMemo(
+    () => projectTelemetryForTimeframe(rawTelemetry, timeframe),
+    [rawTelemetry, timeframe]
+  );
   const receipts = receiptsByDomain[domain] ?? [];
 
   const modeKey = `${domain}:${topology}`;
@@ -166,14 +173,18 @@ export function App() {
     [storedPrefs.modes, modeKey]
   );
 
-  const loadDomainData = useCallback(async (targetDomain: DomainId) => {
+  const loadDomainData = useCallback(async (targetDomain: DomainId, syncTimeframe?: TimeframeId) => {
     try {
-      const [telRes, prefsRes] = await Promise.all([
+      const [baseRes, prefsRes] = await Promise.all([
         fetchTelemetry(targetDomain),
         fetchPreferences(),
       ]);
-      setTelemetryByDomain((prev) => ({ ...prev, [targetDomain]: telRes.telemetry }));
-      setReceiptsByDomain((prev) => ({ ...prev, [targetDomain]: telRes.receipts }));
+      // Also notify /api/telemetry with the active timeframe when switched
+      if (syncTimeframe) {
+        void fetchTelemetry(targetDomain, syncTimeframe).catch(() => undefined);
+      }
+      setTelemetryByDomain((prev) => ({ ...prev, [targetDomain]: baseRes.telemetry }));
+      setReceiptsByDomain((prev) => ({ ...prev, [targetDomain]: baseRes.receipts }));
       setStoredPrefs(prefsRes);
       setBackendStatus('live');
     } catch (err) {
@@ -321,40 +332,57 @@ export function App() {
   };
 
   // Pin / Hide persistence
-  const persistPrefs = async (next: WidgetPreferences) => {
-    setStoredPrefs((prev) => ({
-      ...prev,
-      modes: { ...prev.modes, [modeKey]: next },
-    }));
-    try {
-      const saved = await updatePreferences(modeKey, next);
-      setStoredPrefs(saved);
-      setBackendStatus('live');
-    } catch (err) {
-      console.warn('Preference persistence queued locally:', err);
-    }
-  };
+  const persistPrefs = useCallback(
+    async (next: WidgetPreferences) => {
+      setStoredPrefs((prev) => ({
+        ...prev,
+        modes: { ...prev.modes, [modeKey]: next },
+      }));
+      try {
+        const saved = await updatePreferences(modeKey, next);
+        setStoredPrefs(saved);
+        setBackendStatus('live');
+      } catch (err) {
+        console.warn('Preference persistence queued locally:', err);
+      }
+    },
+    [modeKey]
+  );
 
-  const handleTogglePin = (widgetId: string) => {
-    const isPinned = activeModePrefs.pinned.includes(widgetId);
-    const pinned = isPinned
-      ? activeModePrefs.pinned.filter((id) => id !== widgetId)
-      : [...activeModePrefs.pinned, widgetId];
-    void persistPrefs({ pinned, hidden: activeModePrefs.hidden });
-  };
+  const handleTimeframeChange = useCallback(
+    (nextTf: TimeframeId) => {
+      setTimeframe(nextTf);
+      void loadDomainData(domain, nextTf);
+    },
+    [domain, loadDomainData]
+  );
 
-  const handleToggleHide = (widgetId: string) => {
-    const isHidden = activeModePrefs.hidden.includes(widgetId);
-    const hidden = isHidden
-      ? activeModePrefs.hidden.filter((id) => id !== widgetId)
-      : [...activeModePrefs.hidden, widgetId];
-    const pinned = activeModePrefs.pinned.filter((id) => id !== widgetId);
-    void persistPrefs({ pinned, hidden });
-  };
+  const handleTogglePin = useCallback(
+    (widgetId: string) => {
+      const isPinned = activeModePrefs.pinned.includes(widgetId);
+      const pinned = isPinned
+        ? activeModePrefs.pinned.filter((id) => id !== widgetId)
+        : [...activeModePrefs.pinned, widgetId];
+      void persistPrefs({ pinned, hidden: activeModePrefs.hidden });
+    },
+    [activeModePrefs, persistPrefs]
+  );
 
-  const handleRestoreAll = () => {
+  const handleToggleHide = useCallback(
+    (widgetId: string) => {
+      const isHidden = activeModePrefs.hidden.includes(widgetId);
+      const hidden = isHidden
+        ? activeModePrefs.hidden.filter((id) => id !== widgetId)
+        : [...activeModePrefs.hidden, widgetId];
+      const pinned = activeModePrefs.pinned.filter((id) => id !== widgetId);
+      void persistPrefs({ pinned, hidden });
+    },
+    [activeModePrefs, persistPrefs]
+  );
+
+  const handleRestoreAll = useCallback(() => {
     void persistPrefs({ pinned: activeModePrefs.pinned, hidden: [] });
-  };
+  }, [activeModePrefs.pinned, persistPrefs]);
 
   const handleAlertWidgetInteract = () => {
     if (topology !== 'overview') return;
@@ -609,12 +637,14 @@ export function App() {
                       <OverviewGrid
                         telemetry={telemetry}
                         preferences={activeModePrefs}
+                        timeframe={timeframe}
+                        onTimeframeChange={handleTimeframeChange}
                         focusMode={focusMode}
                         onTogglePin={handleTogglePin}
                         onToggleHide={handleToggleHide}
                         onRestoreAll={handleRestoreAll}
                         onAlertWidgetInteract={handleAlertWidgetInteract}
-                        onRefresh={() => void loadDomainData(domain)}
+                        onRefresh={() => void loadDomainData(domain, timeframe)}
                       />
                     )}
 
