@@ -269,7 +269,7 @@ export const XRayInspector: React.FC<XRayInspectorProps> = ({
     const suppressedCount = scoredWidgets.length - visibleWidgets.length;
 
     return {
-      compiler: 'webmorph-layout-ast/v2',
+      compiler: 'strataui-layout-ast/v2',
       domain,
       urgency,
       focusMode,

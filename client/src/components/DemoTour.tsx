@@ -31,7 +31,7 @@ export const DEMO_TOUR_STEPS: TourStepInfo[] = [
     title: 'Simulated Spike + Behavioral Morph',
     subtitle: '9 Widgets → 4 Sequential Steps',
     description:
-      'A live incident spikes failed payments to 138 and latency to 890ms. WebMorph surfaces the glowing AI Explainability banner and restructures cards into a 4-stage resolution pipeline.',
+      'A live incident spikes failed payments to 138 and latency to 890ms. StrataUI surfaces the glowing AI Explainability banner and restructures cards into a 4-stage resolution pipeline.',
     highlightTag: 'Frame 2 · Investigation',
   },
   {

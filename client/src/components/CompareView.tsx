@@ -293,13 +293,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
           </div>
         </div>
 
-        {/* Right: WebMorph Prioritized Grid */}
+        {/* Right: StrataUI Prioritized Grid */}
         <div className="rounded-2xl border border-[#A3E635]/40 bg-[#111827] p-5 shadow-[0_0_24px_rgba(163,230,53,0.06)]">
           <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-[#1F2937]">
             <div>
               <span className="px-2 py-0.5 rounded bg-[#A3E635]/15 border border-[#A3E635]/30 text-[#A3E635] text-[10px] font-mono uppercase inline-flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
-                WebMorph Prioritized Layout
+                StrataUI Prioritized Layout
               </span>
               <h2 className="text-sm font-semibold text-white mt-1.5">{stats.label}</h2>
             </div>

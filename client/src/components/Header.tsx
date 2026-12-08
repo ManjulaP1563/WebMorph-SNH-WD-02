@@ -307,10 +307,10 @@ export const Header: React.FC<HeaderProps> = ({
             title="Reset to Overview"
           >
             <span className="w-7 h-7 rounded-md bg-[#A3E635] text-[#0B0F19] font-bold flex items-center justify-center text-sm shadow-[0_0_14px_rgba(163,230,53,0.35)]">
-              W
+              S
             </span>
             <span className="font-semibold text-white tracking-tight text-[15px] group-hover:text-[#A3E635] transition-colors hidden sm:inline">
-              WebMorph
+              StrataUI
             </span>
           </button>
           <span className="text-slate-600 text-sm hidden sm:inline">/</span>

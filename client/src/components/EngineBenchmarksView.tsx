@@ -118,7 +118,7 @@ export const EngineBenchmarksView: React.FC<EngineBenchmarksViewProps> = ({
         <div>
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 text-[11px] font-mono text-cyan-300 mb-2">
             <Cpu className="w-3.5 h-3.5" />
-            <span>WEBMORPH ENGINE ARCHITECTURE &amp; BENCHMARKS</span>
+            <span>STRATAUI ENGINE ARCHITECTURE &amp; BENCHMARKS</span>
           </div>
           <h1 className="text-[28px] font-semibold text-white tracking-tight leading-tight">
             Intent-to-Layout Compiler &amp; Interaction Telemetry
@@ -288,7 +288,7 @@ export const EngineBenchmarksView: React.FC<EngineBenchmarksViewProps> = ({
           </div>
           <span className="text-xs font-mono text-slate-500 flex items-center gap-1.5">
             <Activity className="w-3.5 h-3.5 text-[#A3E635]" />
-            Static Grid vs. WebMorph
+            Static Grid vs. StrataUI
           </span>
         </div>
 
@@ -323,7 +323,7 @@ export const EngineBenchmarksView: React.FC<EngineBenchmarksViewProps> = ({
                     <span className="w-16 text-right text-slate-400">{row.staticClicks} clicks</span>
                   </div>
                   <div className="flex items-center gap-3 text-[11px] font-mono">
-                    <span className="w-24 text-cyan-300">WebMorph</span>
+                    <span className="w-24 text-cyan-300">StrataUI</span>
                     <div className="flex-1 h-2 rounded-full bg-[#1F2937] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-[#A3E635]"
